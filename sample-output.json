@@ -1,0 +1,84 @@
+{
+  "schema": "automationguard-reconciliation-v1",
+  "mode": "supplied-snapshot-replay",
+  "asOf": "2026-01-06T09:15:00.000Z",
+  "expectedCount": 5,
+  "snapshotCount": 4,
+  "counts": {
+    "confirmed_on_time": 1,
+    "confirmed_after_deadline": 0,
+    "recovered": 1,
+    "missing": 1,
+    "pending": 0,
+    "unverified": 2
+  },
+  "openIncidents": 1,
+  "latestCoverageUnverified": 5,
+  "outcomes": [
+    {
+      "id": "DEMO-A",
+      "acceptedAt": "2026-01-06T09:00:00.000Z",
+      "deadline": "2026-01-06T09:05:00.000Z",
+      "graceEnd": "2026-01-06T09:06:00.000Z",
+      "state": "confirmed_on_time",
+      "proofObservedAt": "2026-01-06T09:03:00.000Z",
+      "incidentOpenedAt": null,
+      "incidentResolvedAt": null,
+      "lastSnapshotAt": "2026-01-06T09:15:00.000Z",
+      "latestCoverage": "unverified",
+      "latestReason": "incomplete-read"
+    },
+    {
+      "id": "DEMO-B",
+      "acceptedAt": "2026-01-06T09:00:00.000Z",
+      "deadline": "2026-01-06T09:05:00.000Z",
+      "graceEnd": "2026-01-06T09:06:00.000Z",
+      "state": "recovered",
+      "proofObservedAt": "2026-01-06T09:08:00.000Z",
+      "incidentOpenedAt": "2026-01-06T09:06:00.000Z",
+      "incidentResolvedAt": "2026-01-06T09:08:00.000Z",
+      "lastSnapshotAt": "2026-01-06T09:15:00.000Z",
+      "latestCoverage": "unverified",
+      "latestReason": "incomplete-read"
+    },
+    {
+      "id": "DEMO-C",
+      "acceptedAt": "2026-01-06T09:00:00.000Z",
+      "deadline": "2026-01-06T09:05:00.000Z",
+      "graceEnd": "2026-01-06T09:06:00.000Z",
+      "state": "unverified",
+      "proofObservedAt": null,
+      "incidentOpenedAt": null,
+      "incidentResolvedAt": null,
+      "lastSnapshotAt": "2026-01-06T09:15:00.000Z",
+      "latestCoverage": "unverified",
+      "latestReason": "incomplete-read"
+    },
+    {
+      "id": "DEMO-D",
+      "acceptedAt": "2026-01-06T09:00:00.000Z",
+      "deadline": "2026-01-06T09:05:00.000Z",
+      "graceEnd": "2026-01-06T09:06:00.000Z",
+      "state": "missing",
+      "proofObservedAt": null,
+      "incidentOpenedAt": "2026-01-06T09:06:00.000Z",
+      "incidentResolvedAt": null,
+      "lastSnapshotAt": "2026-01-06T09:15:00.000Z",
+      "latestCoverage": "unverified",
+      "latestReason": "incomplete-read"
+    },
+    {
+      "id": "DEMO-E",
+      "acceptedAt": "2026-01-06T09:07:00.000Z",
+      "deadline": "2026-01-06T09:12:00.000Z",
+      "graceEnd": "2026-01-06T09:13:00.000Z",
+      "state": "unverified",
+      "proofObservedAt": null,
+      "incidentOpenedAt": null,
+      "incidentResolvedAt": null,
+      "lastSnapshotAt": "2026-01-06T09:15:00.000Z",
+      "latestCoverage": "unverified",
+      "latestReason": "incomplete-read"
+    }
+  ]
+}
