@@ -1,0 +1,124 @@
+{
+  "name": "Detect missing and duplicate deliveries with destination snapshots",
+  "active": false,
+  "nodes": [
+    {
+      "id": "385bed93-abc4-4f4c-8c7d-b456177c38cc",
+      "name": "Overview",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -760,
+        -280
+      ],
+      "parameters": {
+        "width": 500,
+        "height": 650,
+        "color": 1,
+        "content": "### How it works\n\nA batch can contain the expected number of rows and still be missing a delivery. This workflow compares each expected ID against snapshots collected independently from the destination. It preserves the first proof, records missing items after a grace period and recognises a later recovery.\n\n### Setup\n\n1. Run the workflow with the fictional data. No credentials are required.\n2. Open **Report outcomes**. Look for one open incident and one recovered delivery.\n3. Open **Configure snapshots** to try a different batch.\n\n### Customization\n\nUse opaque IDs and UTC times with milliseconds. Choose a known control record from the same destination. Mark partial reads as incomplete. Leave duplicate IDs in place.\n\nThe workflow only reads the supplied data. It makes no external calls or repairs."
+      }
+    },
+    {
+      "id": "1a303968-c159-4e36-81be-197066f5e127",
+      "name": "Configure input",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -200,
+        -220
+      ],
+      "parameters": {
+        "width": 500,
+        "height": 490,
+        "color": 7,
+        "content": "## Supply the expected IDs\n\nSet the deadline and grace period in minutes. Include up to 100 deliveries and 30 snapshots, each with up to 500 IDs. Order the reads chronologically. Keep credentials and personal data out of the workflow."
+      }
+    },
+    {
+      "id": "c29ec7e4-7d12-4baf-a23e-d849fdf223ca",
+      "name": "Run reconciliation",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -100,
+        40
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "48d580ea-2fa0-454e-b48c-f8bd0bff0056",
+      "name": "Configure snapshots",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        120,
+        40
+      ],
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "{\n  \"asOf\": \"2026-01-06T09:15:00.000Z\",\n  \"slaMinutes\": 5,\n  \"graceMinutes\": 1,\n  \"controlId\": \"CONTROL-1\",\n  \"expected\": [\n    {\n      \"id\": \"DEMO-A\",\n      \"acceptedAt\": \"2026-01-06T09:00:00.000Z\"\n    },\n    {\n      \"id\": \"DEMO-B\",\n      \"acceptedAt\": \"2026-01-06T09:00:00.000Z\"\n    },\n    {\n      \"id\": \"DEMO-C\",\n      \"acceptedAt\": \"2026-01-06T09:00:00.000Z\"\n    },\n    {\n      \"id\": \"DEMO-D\",\n      \"acceptedAt\": \"2026-01-06T09:00:00.000Z\"\n    },\n    {\n      \"id\": \"DEMO-E\",\n      \"acceptedAt\": \"2026-01-06T09:07:00.000Z\"\n    }\n  ],\n  \"snapshots\": [\n    {\n      \"readAt\": \"2026-01-06T09:03:00.000Z\",\n      \"complete\": true,\n      \"ids\": [\n        \"CONTROL-1\",\n        \"DEMO-C\",\n        \"DEMO-A\",\n        \"DEMO-C\"\n      ]\n    },\n    {\n      \"readAt\": \"2026-01-06T09:06:00.000Z\",\n      \"complete\": true,\n      \"ids\": [\n        \"DEMO-C\",\n        \"CONTROL-1\",\n        \"DEMO-A\",\n        \"DEMO-C\"\n      ]\n    },\n    {\n      \"readAt\": \"2026-01-06T09:08:00.000Z\",\n      \"complete\": true,\n      \"ids\": [\n        \"DEMO-C\",\n        \"DEMO-B\",\n        \"DEMO-A\",\n        \"CONTROL-1\",\n        \"DEMO-C\"\n      ]\n    },\n    {\n      \"readAt\": \"2026-01-06T09:15:00.000Z\",\n      \"complete\": false,\n      \"ids\": []\n    }\n  ]\n}",
+        "options": {}
+      }
+    },
+    {
+      "id": "c530dbc5-91fe-4290-848e-442649aeb6e9",
+      "name": "Report outcomes",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        480,
+        40
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Run once for all items. This is a retrospective, caller-supplied snapshot\n// reconciliation, not a provider connection or a live scheduled monitor.\n// No credentials, external requests, current clock or writes.\nfunction reconcile(input) {\n  const fail = reason => { throw new Error('Reconciliation input: '+reason); };\n  const keys = (value, fields) => value && typeof value==='object' && !Array.isArray(value) &&\n    Object.keys(value).length===fields.length && fields.every(k=>Object.hasOwn(value,k));\n  const safeId = id => typeof id==='string' && /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/.test(id);\n  const timestamp = value => {\n    if(typeof value!=='string'||!/^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d\\.\\d{3}Z$/.test(value))fail('use UTC ISO timestamps, including milliseconds');\n    const ms=Date.parse(value);\n    if(!Number.isSafeInteger(ms)||new Date(ms).toISOString()!==value)fail('invalid timestamp');\n    return ms;\n  };\n  const iso = ms => ms===null?null:new Date(ms).toISOString();\n  if(!keys(input,['asOf','slaMinutes','graceMinutes','controlId','expected','snapshots']))fail('exact configuration fields required');\n  const asOf=timestamp(input.asOf), sla=input.slaMinutes, grace=input.graceMinutes;\n  if(!Number.isInteger(sla)||sla<1||sla>10080||!Number.isInteger(grace)||grace<0||grace>1440)fail('SLA or grace outside bounds');\n  if(!safeId(input.controlId))fail('invalid control ID');\n  if(!Array.isArray(input.expected)||input.expected.length<1||input.expected.length>100)fail('expect 1–100 deliveries');\n  const ids=new Set();\n  const expected=input.expected.map(row=>{\n    if(!keys(row,['id','acceptedAt'])||!safeId(row.id)||row.id===input.controlId||ids.has(row.id))fail('invalid or duplicate obligation ID');\n    ids.add(row.id);\n    const accepted=timestamp(row.acceptedAt);\n    if(accepted>asOf)fail('obligation starts after report cut-off');\n    const deadline=accepted+sla*60000, graceEnd=deadline+grace*60000;\n    if(new Date(graceEnd).getUTCFullYear()>9999)fail('deadline out of range');\n    return {id:row.id,accepted,deadline,graceEnd};\n  });\n  if(!Array.isArray(input.snapshots)||input.snapshots.length>30)fail('maximum 30 snapshots');\n  let previous=-Infinity;\n  const snapshots=input.snapshots.map(row=>{\n    if(!keys(row,['readAt','complete','ids'])||typeof row.complete!=='boolean'||\n       !Array.isArray(row.ids)||row.ids.length>500||!row.ids.every(safeId))fail('invalid destination snapshot');\n    const at=timestamp(row.readAt);\n    if(at<=previous||at>asOf)fail('snapshots must be strictly ordered and no later than report cut-off');\n    previous=at;\n    const counts=new Map();\n    for(const id of row.ids)counts.set(id,(counts.get(id)||0)+1);\n    return {at,complete:row.complete,counts};\n  });\n  const outcomes=expected.map(e=>{\n    let proof=null,opened=null,resolved=null,lastRead=null,coverage='unverified',reason='no-post-acceptance-read';\n    for(const s of snapshots){\n      if(s.at<e.accepted)continue;\n      lastRead=s.at;\n      if(!s.complete){coverage='unverified';reason='incomplete-read';continue;}\n      const count=s.counts.get(e.id)||0, control=s.counts.get(input.controlId)||0;\n      if(count>1){coverage='unverified';reason='duplicate-destination-id';continue;}\n      if(count===1){\n        coverage='verified';reason='exact-match';\n        if(proof===null){proof=s.at;if(opened!==null)resolved=s.at;}\n        continue;\n      }\n      if(control!==1){coverage='unverified';reason='control-not-unique';continue;}\n      coverage='verified';reason='complete-negative';\n      if(proof===null&&opened===null&&s.at>=e.graceEnd)opened=s.at;\n    }\n    const state=proof!==null?(proof<=e.deadline?'confirmed_on_time':opened!==null?'recovered':'confirmed_after_deadline'):\n      opened!==null?'missing':coverage==='verified'&&asOf<e.graceEnd?'pending':'unverified';\n    // Historical proof is retained even if a later read is unavailable or the\n    // record disappears; this is not a guarantee of the record's current state.\n    return {id:e.id,acceptedAt:iso(e.accepted),deadline:iso(e.deadline),graceEnd:iso(e.graceEnd),\n      state,proofObservedAt:iso(proof),incidentOpenedAt:iso(opened),incidentResolvedAt:iso(resolved),\n      lastSnapshotAt:iso(lastRead),latestCoverage:coverage,latestReason:reason};\n  });\n  const counts=Object.fromEntries(['confirmed_on_time','confirmed_after_deadline','recovered','missing','pending','unverified'].map(s=>[s,0]));\n  for(const outcome of outcomes)counts[outcome.state]++;\n  return {schema:'automationguard-reconciliation-v1',mode:'supplied-snapshot-replay',asOf:input.asOf,\n    expectedCount:expected.length,snapshotCount:snapshots.length,counts,\n    openIncidents:outcomes.filter(o=>o.incidentOpenedAt!==null&&o.incidentResolvedAt===null).length,\n    latestCoverageUnverified:outcomes.filter(o=>o.latestCoverage==='unverified').length,\n    outcomes};\n}\nconst items=$input.all();\nif(items.length!==1||!items[0]||!items[0].json)throw new Error('Provide exactly one configured input item.');\nreturn [{json:reconcile(items[0].json)}];\n"
+      }
+    },
+    {
+      "id": "6385c16b-e5ab-4125-911d-25f70800f27e",
+      "name": "Read results",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        320,
+        -220
+      ],
+      "parameters": {
+        "width": 460,
+        "height": 490,
+        "color": 7,
+        "content": "## Check the incident history\n\nDEMO-B reappears after its deadline. DEMO-D is still missing. The final read is incomplete, so the latest coverage is uncertain for all five items. Expand the outcomes array to see the earlier evidence."
+      }
+    }
+  ],
+  "connections": {
+    "Run reconciliation": {
+      "main": [
+        [
+          {
+            "node": "Configure snapshots",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Configure snapshots": {
+      "main": [
+        [
+          {
+            "node": "Report outcomes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "none",
+    "saveManualExecutions": false
+  }
+}
