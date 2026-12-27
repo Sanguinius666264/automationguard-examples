@@ -1,0 +1,124 @@
+{
+  "name": "Find missing orders by reconciling destination IDs",
+  "active": false,
+  "nodes": [
+    {
+      "id": "385bed93-abc4-4f4c-8c7d-b456177c38c1",
+      "name": "Overview",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -760,
+        -280
+      ],
+      "parameters": {
+        "width": 500,
+        "height": 650,
+        "color": 1,
+        "content": "## Find missing orders by reconciling destination IDs\n\nCompare expected order IDs with a separate destination snapshot. A complete read with exactly one known control record is required to declare an order missing. Replace the fictional IDs with opaque test identifiers only. Keep duplicates; do not deduplicate the destination.\n\n### Run the demo\n1. Run manually without credentials.\n2. Inspect **Report outcomes**.\n3. Modify **Configure snapshots** and rerun.\n\nNo external calls, alerts or repairs."
+      }
+    },
+    {
+      "id": "1a303968-c159-4e36-81be-197066f5e121",
+      "name": "Configure input",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -200,
+        -220
+      ],
+      "parameters": {
+        "width": 500,
+        "height": 490,
+        "color": 7,
+        "content": "## Configure test evidence\n\nCompare expected order IDs with a separate destination snapshot. A complete read with exactly one known control record is required to declare an order missing. Replace the fictional IDs with opaque test identifiers only. Keep duplicates; do not deduplicate the destination."
+      }
+    },
+    {
+      "id": "c29ec7e4-7d12-4baf-a23e-d849fdf223c1",
+      "name": "Run reconciliation",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -100,
+        40
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "48d580ea-2fa0-454e-b48c-f8bd0bff0051",
+      "name": "Configure snapshots",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        120,
+        40
+      ],
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "{\n  \"expectedIds\": [\n    \"ORDER-100\",\n    \"ORDER-101\",\n    \"ORDER-102\"\n  ],\n  \"destinationIds\": [\n    \"CONTROL-ORDER\",\n    \"ORDER-100\",\n    \"ORDER-102\"\n  ],\n  \"controlId\": \"CONTROL-ORDER\",\n  \"complete\": true\n}",
+        "options": {}
+      }
+    },
+    {
+      "id": "c530dbc5-91fe-4290-848e-442649aeb6e1",
+      "name": "Report outcomes",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        480,
+        40
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "function audit(input) {\n  const fail = message => { throw new Error('Snapshot audit: ' + message); };\n  const validId = id => typeof id === 'string' && /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/.test(id);\n  if (!input || typeof input !== 'object' || Array.isArray(input)) fail('provide an object');\n  const { expectedIds, destinationIds, controlId, complete } = input;\n  if (!Array.isArray(expectedIds) || expectedIds.length < 1 || expectedIds.length > 100 || !expectedIds.every(validId) || new Set(expectedIds).size !== expectedIds.length) fail('provide 1–100 unique expected IDs');\n  if (!Array.isArray(destinationIds) || destinationIds.length > 500 || !destinationIds.every(validId)) fail('provide at most 500 destination IDs');\n  if (!validId(controlId) || expectedIds.includes(controlId) || typeof complete !== 'boolean') fail('provide a separate control ID and a boolean complete flag');\n  const counts = new Map();\n  for (const id of destinationIds) counts.set(id, (counts.get(id) || 0) + 1);\n  const trusted = complete && counts.get(controlId) === 1;\n  const outcomes = expectedIds.map(id => {\n    const observedCount = counts.get(id) || 0;\n    const status = observedCount > 1 ? 'duplicate-observed' : !trusted ? 'unverified' : observedCount === 1 ? 'matched' : 'missing';\n    return {id, observedCount, status};\n  });\n  const expected = new Set(expectedIds);\n  const unexpected = [...counts].filter(([id]) => id !== controlId && !expected.has(id)).map(([id, observedCount]) => ({id, observedCount}));\n  return {schema:'automationguard-snapshot-audit-v1', coverage:trusted?'verified-snapshot':'unverified', reason:!complete?'incomplete-read':counts.get(controlId)!==1?'control-not-unique':'complete-read-with-control', outcomes, unexpected,\n    observedDuplicates:[...counts].filter(([id,count])=>id!==controlId&&count>1).map(([id,observedCount])=>({id,observedCount})),\n    counts:{matched:outcomes.filter(x=>x.status==='matched').length,missing:outcomes.filter(x=>x.status==='missing').length,duplicateObserved:outcomes.filter(x=>x.status==='duplicate-observed').length,unverified:outcomes.filter(x=>x.status==='unverified').length}};\n}\n\nconst items = $input.all();\nif (items.length !== 1 || !items[0]?.json) throw new Error('Provide one configured JSON item.');\nreturn [{json:audit(items[0].json)}];\n"
+      }
+    },
+    {
+      "id": "6385c16b-e5ab-4125-911d-25f70800f271",
+      "name": "Read results",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        320,
+        -220
+      ],
+      "parameters": {
+        "width": 460,
+        "height": 490,
+        "color": 7,
+        "content": "## Expected fictional results\n\nORDER-101 is missing; ORDER-100 and ORDER-102 match. Set complete to false or remove the control to see why absence is unverified instead."
+      }
+    }
+  ],
+  "connections": {
+    "Run reconciliation": {
+      "main": [
+        [
+          {
+            "node": "Configure snapshots",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Configure snapshots": {
+      "main": [
+        [
+          {
+            "node": "Report outcomes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "none",
+    "saveManualExecutions": false
+  }
+}

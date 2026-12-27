@@ -1,0 +1,42 @@
+{
+  "name": "n8n-nodes-automationguard",
+  "version": "0.1.0",
+  "description": "Local delivery evidence checks for n8n: missing IDs, duplicate IDs and deadline replay",
+  "keywords": [
+    "n8n-community-node-package",
+    "n8n",
+    "automationguard",
+    "reconciliation"
+  ],
+  "license": "MIT",
+  "author": {
+    "name": "AutomationGuard"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Sanguinius666264/automationguard-examples.git",
+    "directory": "community-node"
+  },
+  "homepage": "https://automationguard.james-lewis5.chatgpt.site/",
+  "bugs": {
+    "url": "https://github.com/Sanguinius666264/automationguard-examples/issues"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "files": [
+    "nodes",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  },
+  "n8n": {
+    "n8nNodesApiVersion": 1,
+    "credentials": [],
+    "nodes": [
+      "nodes/AutomationGuard/AutomationGuard.node.js"
+    ]
+  }
+}

@@ -1,0 +1,124 @@
+{
+  "name": "Detect duplicate invoice deliveries in destination records",
+  "active": false,
+  "nodes": [
+    {
+      "id": "385bed93-abc4-4f4c-8c7d-b456177c38c2",
+      "name": "Overview",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -760,
+        -280
+      ],
+      "parameters": {
+        "width": 500,
+        "height": 650,
+        "color": 1,
+        "content": "## Detect duplicate invoice deliveries in destination records\n\nSupply a destination snapshot containing stable invoice delivery IDs (one ID per destination record). Do not deduplicate before this step. Set complete to false if pagination or retrieval was incomplete. This workflow does not fetch or change invoices.\n\n### Run the demo\n1. Run manually without credentials.\n2. Inspect **Report outcomes**.\n3. Modify **Configure snapshots** and rerun.\n\nNo external calls, alerts or repairs."
+      }
+    },
+    {
+      "id": "1a303968-c159-4e36-81be-197066f5e122",
+      "name": "Configure input",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -200,
+        -220
+      ],
+      "parameters": {
+        "width": 500,
+        "height": 490,
+        "color": 7,
+        "content": "## Configure test evidence\n\nSupply a destination snapshot containing stable invoice delivery IDs (one ID per destination record). Do not deduplicate before this step. Set complete to false if pagination or retrieval was incomplete. This workflow does not fetch or change invoices."
+      }
+    },
+    {
+      "id": "c29ec7e4-7d12-4baf-a23e-d849fdf223c2",
+      "name": "Run reconciliation",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -100,
+        40
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "48d580ea-2fa0-454e-b48c-f8bd0bff0052",
+      "name": "Configure snapshots",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        120,
+        40
+      ],
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "{\n  \"destinationIds\": [\n    \"INV-101\",\n    \"INV-102\",\n    \"INV-101\",\n    \"INV-103\",\n    \"INV-102\",\n    \"INV-102\"\n  ],\n  \"complete\": true\n}",
+        "options": {}
+      }
+    },
+    {
+      "id": "c530dbc5-91fe-4290-848e-442649aeb6e2",
+      "name": "Report outcomes",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        480,
+        40
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "function duplicates(input) {\n  const fail = message => { throw new Error('Duplicate audit: ' + message); };\n  const valid = id => typeof id === 'string' && /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/.test(id);\n  if (!input || typeof input !== 'object' || !Array.isArray(input.destinationIds) || input.destinationIds.length > 500 || !input.destinationIds.every(valid) || typeof input.complete !== 'boolean') fail('provide up to 500 destination IDs and a boolean complete flag');\n  const counts = new Map();\n  for (const id of input.destinationIds) counts.set(id, (counts.get(id) || 0) + 1);\n  const duplicates = [...counts].filter(([,count])=>count>1).map(([id,observedCount])=>({id,observedCount,extraOccurrences:observedCount-1}));\n  return {schema:'automationguard-duplicate-audit-v1',complete:input.complete,observedRows:input.destinationIds.length,uniqueIds:counts.size,duplicates,extraOccurrences:duplicates.reduce((n,d)=>n+d.extraOccurrences,0),result:duplicates.length?'duplicates-observed':input.complete?'no-duplicates-in-supplied-snapshot':'unverified'};\n}\n\nconst items = $input.all();\nif (items.length !== 1 || !items[0]?.json) throw new Error('Provide one configured JSON item.');\nreturn [{json:duplicates(items[0].json)}];\n"
+      }
+    },
+    {
+      "id": "6385c16b-e5ab-4125-911d-25f70800f272",
+      "name": "Read results",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        320,
+        -220
+      ],
+      "parameters": {
+        "width": 460,
+        "height": 490,
+        "color": 7,
+        "content": "## Expected fictional results\n\nINV-101 occurs twice; INV-102 occurs three times. Three extra occurrences are observed. An incomplete read still proves observed duplicates, but cannot prove their absence."
+      }
+    }
+  ],
+  "connections": {
+    "Run reconciliation": {
+      "main": [
+        [
+          {
+            "node": "Configure snapshots",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Configure snapshots": {
+      "main": [
+        [
+          {
+            "node": "Report outcomes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "none",
+    "saveManualExecutions": false
+  }
+}

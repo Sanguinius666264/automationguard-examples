@@ -13,6 +13,14 @@ An automation can report success even though the expected order or lead never ar
 
 The sample needs no credentials or external service and was tested with n8n 2.50.20. It reconciles supplied snapshots only; it doesn't independently fetch those snapshots, schedule checks, or repair anything. A historical match is not proof of current state. Use opaque identifiers; don't include real customer data, credentials, or sensitive execution logs.
 
+## More free templates and the community node preview
+
+- [Missing order reconciliation](templates/missing-orders.json)
+- [Duplicate invoice detection](templates/duplicate-invoices.json)
+- [Late CRM lead delivery replay](templates/late-crm-leads.json)
+- [Template instructions](templates/README.md)
+- [AutomationGuard community node](community-node/README.md) — tested self-hosted preview with [downloadable package](community-node/releases/n8n-nodes-automationguard-0.1.0.tgz); not n8n-verified, npm registry release pending.
+
 ## Example results
 
 | ID | Historical result |
